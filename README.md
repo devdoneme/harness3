@@ -1,184 +1,210 @@
 <h3 align="center">
-  <img src="assets/Harness2-wordmark.png" alt="Harness²" width="360"><br>
-  Recursive Agent Harnessing for an Open World
+  Harness³ — Recursive Agent Harnessing for an Open World<br>
+  <em>with Claude · Codex · OpenCode</em>
 </h3>
 
 <p align="center">
   <a href="https://arxiv.org/pdf/2610.14224"><img src="https://img.shields.io/badge/Paper-arXiv-EA4335?logo=arxiv&logoColor=white" alt="Paper"></a>
-  <a href="https://harness2.github.io"><img src="https://img.shields.io/badge/Website-harness2.github.io-4285F4?logo=googlechrome&logoColor=white" alt="Website"></a>
   <a href="docs/BENCHMARKS.md"><img src="https://img.shields.io/badge/Docs-Benchmark%20guides-FBBC04" alt="Benchmark guides"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-34A853" alt="License"></a>
-</p>
-
-<p align="center">
-  <a href="docs/BENCHMARKS.md#jobbench">
-    <img src="assets/harness2-setup.gif" alt="Install, set up, and run JobBench: uv pip install -e '.[render]', harness2-setup jb, then harness2 --bench jb --k 1 --mode parallel. Click for prerequisites and commands." width="640">
-  </a>
+  <img src="https://img.shields.io/badge/Substrates-Claude%20%7C%20Codex%20%7C%20OpenCode-4285F4" alt="Substrates">
 </p>
 
 A **harness** is the system around a model that enables it to act as an agent:
 prompts, tools, memory, skills, orchestration, and more. **Harnessing** is the
 process of optimizing that system.
 
-Harness² is a plug-and-play framework for **recursive agent harnessing** in an
-open world, where agents encounter tasks unseen during harness design. It
-connects two levels of recursion while keeping model weights fixed:
+Harness³ is a fork of [Harness²](https://arxiv.org/abs/2610.14224) that extends
+the original framework with **Claude Code CLI** as a third solver substrate,
+alongside the existing OpenCode and Codex executors.
+
+It connects two levels of recursion while keeping model weights fixed:
 
 * **Task-level recursion** refines the execution harness for the current task
-  through a contrastive **Propose–Probe–Compose** step: propose edits, probe
-  their effects on the same task, and compose a refined harness from behavioral
-  contrasts between executions, without ground-truth feedback.
+  through a contrastive **Propose–Probe–Compose** step.
 * **Harnessing-level recursion** updates a persistent *improvement harness*
-  with adopted harnesses and evidence-supported lessons from each task to guide
-  future refinement.
+  with adopted harnesses and evidence-supported lessons from each task.
 
 <p align="center">
-  <a href="assets/harness2_pipeline.png">
-    <img src="assets/harness2_pipeline.png" alt="Harness² pipeline. Task-level recursion: an agent executor runs the initial harness, a harness editor proposes invariant and domain edits, candidate probes execute them, and a harness composer combines them into the final harness. Harnessing-level recursion: an experience reflector reflects on the step and updates the improvement harness used for the next task." width="100%">
-  </a>
+  <img src="assets/harness2_pipeline.png" alt="Harness³ pipeline" width="100%">
 </p>
 
-Across three professional benchmarks and four model–harness configurations, a
-single Harness² step improves GLM-5 and Gemini 3.5 Flash over their base
-harnesses, with gains of up to 11.5 points on WorkBuddy-Bench, 4.5 points on
-JobBench, and 11.8 percentage points on LAB's partial pass rate. Increasing the
-task-level recursion budget brings further gains.
+## What's new in Harness³
 
-The release supports **parallel and sequential recursion**, **OpenCode and
-Codex executors**, and **JobBench, LAB, and WorkBuddy-Bench**.
+| Feature | Harness² | Harness³ |
+|---|---|---|
+| OpenCode executor (`oc`) | ✅ | ✅ |
+| Codex executor (`cx`) | ✅ | ✅ |
+| **Claude Code executor (`cl`)** | ❌ | ✅ |
+| Claude as improver/proposer | ✅ (partial) | ✅ |
+| `claude_root` install mode | ❌ | ✅ |
+| `CLAUDE.md` harness surface | ❌ | ✅ |
+| `.claude/settings.json` hooks | ❌ | ✅ |
 
-## Video overview
+## Substrates
 
-https://github.com/user-attachments/assets/76b10548-b14b-4c8f-9aa5-a93662df4d56
+Harness³ supports three solver substrates. Each exposes a standard
+`c1..c8` editable surface (always-on text, skills, subagents, scripts, hooks).
+
+| Substrate | Flag | Always-on | Skills dir | Hooks file |
+|---|---|---|---|---|
+| **Claude Code** | `--substrate cl` | `CLAUDE.md` | `.claude/agents/` | `.claude/settings.json` |
+| **Codex CLI** | `--substrate cx` | `AGENTS.md` | `.agents/skills/` | `.codex/hooks.json` |
+| **OpenCode** | `--substrate oc` | `systemprompt.md` + `guardrails.md` | `skills/` | — |
 
 ## Contents
 
-- [Video overview](#video-overview)
-- [Harness components](#harness-components)
+- [What's new in Harness³](#whats-new-in-harness³)
+- [Substrates](#substrates)
 - [Install](#install)
+- [Configure models](#configure-models)
 - [Run a benchmark](#run-a-benchmark)
+- [Claude executor](#claude-executor)
 - [Experiments](#experiments)
-- [Web access](#web-access)
 - [Results and resume](#results-and-resume)
 - [Citation](#citation)
 - [Contributing](#contributing)
 - [License](#license)
-- [Disclaimer](#disclaimer)
-
-## Harness components
-
-Harness² exposes eight editable components around the model: **system prompt,
-guardrails, memory, tool guidance, subagents, skills, scripts, and plugins**.
-They control context construction, the tool interface, delegation, and behavior
-inside the tool loop.
-
-<p align="center">
-  <a href="assets/components.png">
-    <img src="assets/components.png" alt="Eight harness components grouped by runtime role: system prompt, guardrails, memory, and skills construct context; tool guidance and scripts define the tool interface; subagents orchestrate delegated work; plugins control middleware." width="100%">
-  </a>
-</p>
 
 ## Install
 
-Use **Linux, Python 3.12, and [uv](https://docs.astral.sh/uv/getting-started/installation/)**.
+Use **Python 3.12** and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 From the repository root:
 
 ```bash
 uv venv --python 3.12 .venv
 source .venv/bin/activate
 uv pip install -e '.[render]'
-harness2-demo --output runs/demo --k 2
+harness3-demo --output runs/demo --k 2
 ```
 
 The local demo runs both recursion modes with deterministic editors and real
 Python executions. It requires no model credentials.
 
-For model-backed benchmarks, install **Node.js 20+, the Google Cloud CLI**, and
-the [benchmark dependencies](docs/SETUP.md#requirements). LAB needs Pandoc and
-Poppler; WorkBuddy-Bench needs Docker. Then configure your models:
+For model-backed benchmarks, install **Node.js 20+** and the
+[benchmark dependencies](docs/SETUP.md#requirements). Then:
 
 ```bash
 cp .env.example .env
-# Edit .env with your Vertex AI project and model IDs.
-gcloud auth application-default login
+# Edit .env — see Configure models below
 ```
 
-See the [setup guide](docs/SETUP.md) for model settings, authentication
-alternatives, and the [Codex executor](docs/SETUP.md#codex-executor).
+## Configure models
+
+### Claude executor (`cl`)
+
+```bash
+# Direct API (simplest)
+ANTHROPIC_API_KEY=sk-ant-...
+HARNESS2_CLAUDE_MODEL=claude-sonnet-4-5
+
+# Or Vertex AI
+HARNESS2_CLAUDE_USE_VERTEX=1
+GOOGLE_CLOUD_PROJECT=your-project-id
+HARNESS2_CLAUDE_MODEL=claude-sonnet-4-5
+```
+
+Claude Code CLI must be installed and authenticated:
+
+```bash
+npm install -g @anthropic-ai/claude-code
+claude login          # or set ANTHROPIC_API_KEY
+```
+
+### Codex executor (`cx`)
+
+```bash
+HARNESS2_CODEX_BASE_URL=https://api.openai.com/v1
+HARNESS2_CODEX_API_KEY=sk-...
+HARNESS2_CODEX_MODEL=codex-mini-latest
+```
+
+See [docs/SETUP.md#codex-executor](docs/SETUP.md#codex-executor) for the
+`harness3-bridge` local proxy workflow.
+
+### OpenCode executor (`oc`) — default
+
+```bash
+GOOGLE_CLOUD_PROJECT=your-project-id
+HARNESS2_SOLVER_MODEL=google-vertex/gemini-2.0-flash
+HARNESS2_JUDGE_MODEL=gemini-2.0-flash
+```
+
+### Improver / proposer
+
+The improver can run on either channel:
+
+```bash
+# Claude CLI (recommended for Claude-based setups)
+HARNESS2_IMPROVER_MODEL=claude-sonnet-4-5   # used with --channel claude_cli
+
+# OpenCode (default)
+HARNESS2_IMPROVER_MODEL=anthropic/claude-sonnet-4-5
+```
 
 ## Run a benchmark
 
-The following example installs LAB and runs one task, then evaluates and reports
-its result. Model-backed runs incur API costs; start with a small task selection.
+Install, check, run, judge, report — same pattern for all benchmarks:
 
 ```bash
-harness2-setup lab
-harness2-check --bench lab
-harness2 --bench lab --k 1 --mode parallel \
+harness3-setup lab
+harness3-check --bench lab
+harness3 --bench lab --k 1 --mode parallel \
   --only-domains antitrust-competition --max-tasks 1
-harness2-judge --bench lab --k 1 --mode parallel
-harness2-report --bench lab --k 1 --mode parallel
+harness3-judge --bench lab --k 1 --mode parallel
+harness3-report --bench lab --k 1 --mode parallel
 ```
 
-Sequential recursion runs the same commands with `--mode sequential`. `--k` is
-the task-level recursion budget; see [Experiments](#experiments). Judging and
-reporting must use the same benchmark, executor, subset, `--k`, `--mode`, and
-seed as the refinement run. Add `--dry-run` to `harness2` to preview task
-selection without model calls.
+| Benchmark | Tasks | Install |
+|---|---|---|
+| JobBench | Professional work | `harness3-setup jb` |
+| LAB | Legal work | `harness3-setup lab` |
+| WorkBuddy-Bench | Office, web, code | `harness3-setup wb` |
 
-| Benchmark | Tasks | Install | Guide |
-|---|---|---|---|
-| JobBench | Professional work | `harness2-setup jb` | [JobBench](docs/BENCHMARKS.md#jobbench) |
-| LAB | Legal work | `harness2-setup lab` | [LAB](docs/BENCHMARKS.md#lab) |
-| WorkBuddy-Bench | Office, web, and code | `harness2-setup wb` | [WorkBuddy](docs/BENCHMARKS.md#workbuddy-bench) |
+Add `--dry-run` to preview task selection without model calls.
 
-Choose one benchmark per command. WorkBuddy also takes `--subset office`,
-`--subset web`, or `--subset code` on every command after setup. The
-[benchmark guides](docs/BENCHMARKS.md) cover each one's data, domains, and
-grading.
+## Claude executor
+
+Pass `--substrate cl` to any run command to use Claude Code as the solver:
+
+```bash
+harness3 --bench jb --k 1 --mode parallel --substrate cl
+harness3-judge --bench jb --k 1 --mode parallel --substrate cl
+harness3-report --bench jb --k 1 --mode parallel --substrate cl
+```
+
+The Claude harness surface uses:
+
+- **`CLAUDE.md`** — always-on instructions injected at session start
+- **`.claude/agents/<name>/SKILL.md`** — skills loaded on demand
+- **`sub_agents/<name>/AGENT.md`** — sub-agents spawned via the Task tool
+- **`scripts/<name>.py`** — deterministic helpers
+- **`.claude/settings.json`** — lifecycle hooks (PreToolUse, PostToolUse, …)
+
+The solver runs `claude --dangerously-skip-permissions -p <prompt>
+--output-format stream-json --verbose` and captures a JSONL trajectory.
 
 ## Experiments
 
-Scale task-level recursion in two ways: **parallel recursion** explores multiple
-candidate harnesses and composes refinements from their execution evidence;
-**sequential recursion** carries the refined harness and accumulated evidence
-through successive Propose–Probe–Compose steps.
-
-<p align="center">
-  <a href="assets/harness2_recursion_modes.png">
-    <img src="assets/harness2_recursion_modes.png" alt="Two ways to scale task-level recursion. Parallel: probe k general and k domain-specific candidate harnesses, then produce k compositions from the shared evidence. Sequential: carry the refined harness and accumulated evidence through k Propose–Probe–Compose steps." width="100%">
-  </a>
-</p>
-<p align="center"><em>Parallel recursion explores wider; sequential recursion refines deeper.</em></p>
+Scale task-level recursion with `--k` and `--mode`:
 
 | Option | Behavior |
 |---|---|
 | `--k 1` | One Propose–Probe–Compose step |
-| `--k K --mode parallel` | Probe `K` general and `K` domain-specific candidates, then produce `K` compositions |
-| `--k K --mode sequential` | Refine the harness through `K` successive steps |
-| `--substrate cx` | Use Codex instead of the default OpenCode executor |
+| `--k K --mode parallel` | Probe K general + K domain candidates, produce K compositions |
+| `--k K --mode sequential` | Refine through K successive steps |
+| `--substrate cl` | Claude Code executor |
+| `--substrate cx` | Codex executor |
+| `--substrate oc` | OpenCode executor (default) |
 
-After each task, harnessing-level recursion retains the adopted harness and
-evidence-supported lessons to guide future refinement. See the
-[experiment guide](docs/EXPERIMENTS.md) for task selection, concurrency,
+See [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) for task selection, concurrency,
 reproducibility, and baseline comparisons.
-
-## Web access
-
-Executor network access is unrestricted, and Codex runs with its sandbox
-disabled. Public benchmark rubrics may be accessible online. Before evaluation,
-configure [network restrictions](docs/EXPERIMENTS.md#web-access) to prevent
-access to benchmark answers and grading criteria.
 
 ## Results and resume
 
-Results are saved under `runs/`, organized by benchmark and subset where
-applicable. They include task summaries, deliverables, adopted harnesses,
-reflection notes, and evaluation results.
-
-Repeat the same command to resume. Use a new `HARNESS2_RUNS_DIR` when changing
-models or task selection. See [results and resume](docs/EXPERIMENTS.md#results-and-resume)
-for details; each command also supports `--help`.
+Results are saved under `runs/`, organized by benchmark and subset.
+Repeat the same command to resume an interrupted run. Use a new
+`HARNESS2_RUNS_DIR` when changing models or task selection.
 
 ## Citation
 
@@ -198,12 +224,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Harness² is licensed under [Apache 2.0](LICENSE). Third-party code under
+Licensed under [Apache 2.0](LICENSE). Third-party code under
 [`third_party/`](third_party/README.md), benchmarks, and datasets retain their
-upstream licenses; see
-[third-party notices](dependencies/README.md).
-
-## Disclaimer
-
-This is not an officially supported Google product. This project is not eligible
-for the [Google Open Source Software Vulnerability Rewards Program](https://bughunters.google.com/open-source-security).
+upstream licenses.

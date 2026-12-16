@@ -32,7 +32,7 @@ def main(argv=None):
         default=None,
         help="wb only: one subset to install; omitted installs office, web, and code",
     )
-    p.add_argument("--substrate", choices=("oc", "cx"), default="oc")
+    p.add_argument("--substrate", choices=("oc", "cx", "cl"), default="oc")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args(argv)
     if args.subset and args.benchmark != "wb":
@@ -106,6 +106,16 @@ def main(argv=None):
                 )
         if args.substrate == "cx":
             install.codex(dry_run=dry)
+        if args.substrate == "cl":
+            from harness2.substrate.claude import ClaudeSubstrate
+            import shutil
+            if not dry:
+                if not shutil.which("claude"):
+                    raise RuntimeError(
+                        "Claude Code CLI not found on PATH; install with "
+                        "`npm install -g @anthropic-ai/claude-code`"
+                    )
+                ClaudeSubstrate().preflight()
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
         p.exit(1, f"setup failed: {exc}\n")
     print(

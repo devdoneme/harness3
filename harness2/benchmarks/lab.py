@@ -494,8 +494,13 @@ def _require_runtime_scripts() -> frozenset[str]:
 
 def lab_spec(substrate_name: str) -> BenchSpec:
     """The LAB BenchSpec for one substrate cell. A value, not a code path."""
-    if substrate_name not in ("oc", "cx"):
-        raise ValueError(f"substrate must be 'oc' or 'cx', got {substrate_name!r}")
+    if substrate_name not in ("oc", "cx", "cl"):
+        raise ValueError(f"substrate must be 'oc', 'cx', or 'cl', got {substrate_name!r}")
+    if substrate_name == "cl":
+        raise NotImplementedError(
+            "LAB does not yet support the Claude substrate ('cl'); "
+            "use 'oc' or 'cx' for this benchmark."
+        )
     channel = resolve_channel_model(None, None, effort="high")
     return BenchSpec(
         name="lab",

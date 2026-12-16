@@ -29,7 +29,7 @@ from ..core.spec import BenchmarkAdapter
 
 BENCHES = ("jb", "wb", "lab")
 WB_SUBSETS = ("office", "web", "code")
-SUBSTRATES = ("oc", "cx")
+SUBSTRATES = ("oc", "cx", "cl")
 
 MODES_DEFAULT = "parallel"
 MODES_HELP = (
@@ -64,7 +64,7 @@ def make_adapter(
         return JobBenchAdapter(substrate=substrate, split_file=split_file)
     from ..benchmarks.lab import LabAdapter
 
-    return LabAdapter(substrate=substrate, split_file=split_file)
+    return LabAdapter(substrate=substrate, split_file=split_file)  # lab handles "cl" internally
 
 
 def runs_root_for(adapter: BenchmarkAdapter) -> Path:
@@ -104,7 +104,7 @@ def add_cell_args(p: argparse._ActionsContainer) -> None:
         "--substrate",
         default="oc",
         choices=SUBSTRATES,
-        help="task-executor substrate: oc (opencode) | cx (codex)",
+        help="task-executor substrate: oc (opencode) | cx (codex) | cl (claude-code)",
     )
 
 

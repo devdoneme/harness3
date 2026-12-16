@@ -39,6 +39,7 @@ from ..core import tree as HT
 from ..core.spec import BenchPrompts, BenchSpec, resolve_channel_model
 from ..install import codex_config_error
 from ..substrate.base import Install, RunRequest
+from ..substrate.claude import ClaudeSubstrate
 from ..substrate.codex import CodexSubstrate
 from ..substrate.opencode import OUTPUT_TOKEN_MAX, OpencodeSubstrate
 from .tasks import discover, select
@@ -50,6 +51,7 @@ OC_RUNNER = Path(__file__).resolve().parent / "jb_opencode_runner.py"
 CX_RUNNER = _RUNNER_DIR / "run_benchmark_codex_cli_adapt.sh"
 OC_BASE_HARNESS = _RUNNER_DIR / "harness_baseline_oc"
 CX_BASE_HARNESS = _RUNNER_DIR / "codex_base_harness"
+CL_BASE_HARNESS = _RUNNER_DIR / "claude_base_harness"
 
 
 def run_detached(cmd: list[str], *, timeout: int, **kw) -> None:
@@ -494,9 +496,9 @@ def render_opencode_tree(staged: Path, render_dir: Path, ctx: dict) -> None:
             shutil.copy(p, rd / ".opencode" / "plugin" / p.name)
 
 
-_INSTALL_MODE = {"oc": "workspace_agents_md", "cx": "codex_root"}
+_INSTALL_MODE = {"oc": "workspace_agents_md", "cx": "codex_root", "cl": "claude_root"}
 
-_DEFAULT_TIMEOUT = {"oc": 2400, "cx": 3600}
+_DEFAULT_TIMEOUT = {"oc": 2400, "cx": 3600, "cl": 3600}
 
 
 def _channels() -> dict:
@@ -507,7 +509,7 @@ def _channels() -> dict:
 
 def make_spec(substrate: str) -> BenchSpec:
     if substrate not in _INSTALL_MODE:
-        raise ValueError(f"JobBench substrate must be 'oc' or 'cx', got {substrate!r}")
+        raise ValueError(f"JobBench substrate must be 'oc', 'cx', or 'cl', got {substrate!r}")
     return BenchSpec(
         name="jb",
         runs_root=config.RUNS / "jb",
@@ -637,12 +639,15 @@ class JobBenchAdapter:
     ):
         self.split_file = split_file
         self.spec = make_spec(substrate)
-        launcher = self._launch_opencode if substrate == "oc" else self._launch_codex
-        self.substrate = (
-            OpencodeSubstrate(launcher=launcher)
-            if substrate == "oc"
-            else CodexSubstrate(launcher=launcher)
-        )
+        if substrate == "oc":
+            launcher = self._launch_opencode
+            self.substrate = OpencodeSubstrate(launcher=launcher)
+        elif substrate == "cl":
+            launcher = self._launch_claude
+            self.substrate = ClaudeSubstrate(launcher=launcher)
+        else:
+            launcher = self._launch_codex
+            self.substrate = CodexSubstrate(launcher=launcher)
         self.timeout = int(timeout or _DEFAULT_TIMEOUT[substrate])
         self.store = Path(store_root) if store_root else config.RUNS / "jb" / "dataset"
 
@@ -813,6 +818,44 @@ class JobBenchAdapter:
         self._run_runner(OC_RUNNER, env, wall=2 * t + 600, label=label)
         return [self._require_artifacts(task_id, label)]
 
+    def _launch_claude(self, req: RunRequest, install: Install) -> list[Path]:
+        task_id, label, t = self._launch_common(req)
+        self.substrate.preflight()
+        task_folder = self._ensure_store_task(task_id)
+        ws = Path(tempfile.mkdtemp(prefix=f"hcl_{label}_"))
+        shutil.copytree(install.staging_dir, ws, dirs_exist_ok=True)
+        (ws / "task").mkdir(exist_ok=True)
+        shutil.copytree(task_folder, ws / "task", dirs_exist_ok=True)
+        (ws / "output").mkdir(exist_ok=True)
+        traj_dir = self._traj_dir(task_id, label)
+        traj_dir.mkdir(parents=True, exist_ok=True)
+        prompt = (
+            "Complete the work task described in task/TASK_INSTRUCTIONS.txt. "
+            "Read the task instructions first, then read the reference files listed there. "
+            "Write all deliverables to the output/ directory."
+        )
+        argv = self.substrate.exec_argv(prompt, ws, config.SOLVER_MODEL_CL, effort="high")
+        env = {**config.scrub_env(keep=config.provider_keys(config.SOLVER_MODEL_CL))}
+        env.update(self.substrate.exec_env(os.environ))
+        stream_file = traj_dir / f"{label}.jsonl"
+        try:
+            with stream_file.open("w") as fh:
+                run_detached(
+                    argv, env=env, stdin=subprocess.DEVNULL,
+                    stdout=fh, stderr=fh, cwd=str(ws), timeout=t + 300,
+                )
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(
+                f"claude wall-timeout ({t}s) for {label}; artifacts left UNMARKED"
+            ) from None
+        out_dir = self._out_dir(task_id, label)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        ws_out = ws / "output"
+        if ws_out.is_dir():
+            shutil.copytree(ws_out, out_dir, dirs_exist_ok=True)
+        shutil.rmtree(ws, ignore_errors=True)
+        return [self._require_artifacts(task_id, label)]
+
     def _launch_codex(self, req: RunRequest, install: Install) -> list[Path]:
         task_id, label, t = self._launch_common(req)
         self.substrate.preflight()
@@ -957,7 +1000,12 @@ class JobBenchAdapter:
         return str(self._extract(d)["flat"]) if d.is_dir() else ""
 
     def base_harness(self) -> Path:
-        base = OC_BASE_HARNESS if self.substrate.name == "oc" else CX_BASE_HARNESS
+        name = self.substrate.name
+        base = (
+            OC_BASE_HARNESS if name == "oc"
+            else CL_BASE_HARNESS if name == "cl"
+            else CX_BASE_HARNESS
+        )
         if not HT.is_tree(self.substrate.surface(), base):
             raise FileNotFoundError(
                 f"JobBench base harness missing or not a {self.substrate.surface().name} "
@@ -1181,4 +1229,5 @@ __all__ = [
     "CX_RUNNER",
     "OC_BASE_HARNESS",
     "CX_BASE_HARNESS",
+    "CL_BASE_HARNESS",
 ]

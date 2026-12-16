@@ -48,7 +48,7 @@ from . import wb_render as RENDER
 from .tasks import discover, select
 
 SCOREABLE = frozenset({"code", "web", "office"})
-SUBSTRATES = ("oc", "cx")
+SUBSTRATES = ("oc", "cx", "cl")
 
 _BASE_LOCK = threading.Lock()
 _BASE_DONE: set[Path] = set()
@@ -679,6 +679,11 @@ class WbAdapter:
             raise ValueError(f"unknown subset {subset!r}; one of {sorted(SUBSETS)}")
         if substrate not in SUBSTRATES:
             raise ValueError(f"unknown substrate {substrate!r}; one of {SUBSTRATES}")
+        if substrate == "cl":
+            raise NotImplementedError(
+                "WorkBuddy does not yet support the Claude substrate ('cl'); "
+                "use 'oc' or 'cx' for this benchmark."
+            )
         self.subset = subset
         self.subset_info = SUBSETS[subset]
         self.spec = spec_for(subset, substrate)

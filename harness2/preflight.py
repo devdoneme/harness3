@@ -22,6 +22,7 @@ import subprocess
 
 from . import config
 from .install import PATCHES, missing_runners
+from .substrate.claude import ClaudeSubstrate
 from .substrate.opencode import OpencodeSubstrate
 
 
@@ -43,10 +44,16 @@ def check(adapter, *, judge=False) -> list[str]:
             errors.append(f"{label}: {type(exc).__name__}; see README.md")
             return False
 
+    substrate_name = getattr(getattr(adapter, "substrate", None), "name", "oc")
+    substrate_preflight = (
+        ClaudeSubstrate().preflight
+        if substrate_name == "cl"
+        else OpencodeSubstrate().preflight
+    )
     for validate in (
         lambda: config.validate_models(judge=judge),
         adapter.tasks,
-        OpencodeSubstrate().preflight,
+        substrate_preflight,
         adapter.preflight,
     ):
         try:

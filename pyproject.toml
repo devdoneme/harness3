@@ -32,6 +32,8 @@ harness3-check = "harness2.cli.check:main"
 harness3-demo = "harness2.cli.demo:main"
 harness3-bridge = "harness2.cli.bridge:main"
 harness3-init = "harness2.cli.init:main"
+harness3-multi = "harness2.cli.multi:main"
+harness3-multi-init = "harness2.cli.multi_init:main"
 
 [tool.setuptools.packages.find]
 include = ["harness2*"]
